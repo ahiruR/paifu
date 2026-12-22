@@ -1,0 +1,99 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>牌譜ビューア</title>
+<style>
+body{margin:0;padding:10px;font-family:system-ui,sans-serif;background:#f3f6f4;color:#123}
+button,select,input{font:inherit;padding:5px 9px;margin:2px}
+button{background:#17742f;color:#fff;border:0;border-radius:3px}
+#board{display:grid;grid-template:"a t b" "l c r" "d s e"/1fr 1fr 1fr;gap:8px;background:#12606a;color:#fff;padding:12px;border:8px solid #ccd;border-radius:16px;min-height:420px}
+.s0{grid-area:s;grid-column:1/4}.s1{grid-area:r}.s2{grid-area:t}.s3{grid-area:l}#c{grid-area:c;text-align:center;align-self:center}
+.t{display:inline-block;width:1.5em;height:2.2em;line-height:1.1em;background:#fff;color:#111;border-radius:3px;border-bottom:3px solid #d90;margin:1px;text-align:center;font-weight:700;vertical-align:bottom}
+.m{color:#a11}.p{color:#05a}.z{color:#222}.sou{color:#070}.red{background:#fdd}.back{background:#d90}.side{transform:rotate(90deg);margin:0 6px}
+#fx{position:fixed;inset:0;display:none;place-items:center;font-size:18vw;font-weight:900;color:#ffd83d;text-shadow:0 0 20px #c00,4px 4px #600;pointer-events:none}
+#fx.on{display:grid;animation:z .5s}@keyframes z{from{transform:scale(3);opacity:0}}
+table{border-collapse:collapse}td{border-bottom:1px solid #bcc;padding:3px 10px}.row{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid #bcc;padding:6px 0}select{max-width:100%}
+@media(max-width:700px){#board{display:flex;flex-direction:column;border-width:3px;min-height:0}.s0{order:-1}.river{font-size:11px}}
+</style>
+<h2>牌譜ビューア</h2>
+<div><select id="lg"><option value="mleague">Mリーグ</option></select>
+<select id="sp"></select><select id="st"></select><select id="sy"></select><select id="sd"></select><button onclick="search()">検索</button><button onclick="rank()">順位表</button></div>
+<div id="list"></div>
+<div id="ctl" hidden><h3 id="ttl"></h3>
+<select id="rd" onchange="load(+this.value)"></select><button onclick="go(0)">最初</button><button onclick="go(i-1)">戻る</button><button onclick="play()" id="pb">再生</button><button onclick="go(i+1)">進む</button>
+<button onclick="view=(view+1)%4;draw()">視点を回す</button><label><input type="checkbox" id="hide" onchange="draw()">他家を伏せる</label><button onclick="speak()">半荘を音声で聞く</button>
+<button onclick="mortal()">Mortalで解析</button><div id="mo"></div><div id="board"></div><div id="info"></div></div><div id="fx"></div>
+<script>
+const $=x=>document.getElementById(x),Y=['一','二','三','四','五','六','七','八','九'],Z='東南西北白發中';
+let idx=[],G,logs,S,i=0,view=0,timer;
+const red=t=>t>50,n=t=>red(t)?(t-50)*10+5:t,k=t=>{t=n(t);return (Math.floor(t/10)-1)*9+t%10-1},code=x=>x<27?(Math.floor(x/9)+1)*10+x%9+1:41+x-27;
+function T(t,c=''){const x=n(t),s=Math.floor(x/10),v=x%10;return `<span class="t ${['','m','p','sou','z'][s]} ${red(t)?'red':''} ${c}">${s==4?Z[v-1]:(s==1?Y[v-1]:v)+'<br>'+['','萬','筒','索'][s]}</span>`}
+async function init(){try{idx=await(await fetch(`data/${$('lg').value}/index.json`)).json();fill();search()}catch(e){$('list').textContent='データがありません。python update.py を実行し、python -m http.server で開いてください。'}}
+function fill(){const set=(id,label,a)=>$(id).innerHTML=`<option value="">${label}</option>`+a.map(x=>`<option>${x}</option>`).join('');
+const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y,'ja')),P=idx.flatMap(g=>g.players);
+set('sp','選手（すべて）',uniq(P.map(p=>p.name)));set('st','チーム（すべて）',uniq(P.map(p=>p.team)));
+set('sy','役（指定なし）',['役満',...uniq(idx.flatMap(g=>g.rounds.flatMap(r=>r[1])))]);
+set('sd','日付（すべて）',uniq(idx.map(g=>g.date)).reverse())}
+function search(){const[p,t,y,d]=['sp','st','sy','sd'].map(x=>$(x).value),out=[];
+for(const g of idx){if(d&&g.date!=d||p&&!g.players.some(x=>x.name==p)||t&&!g.players.some(x=>x.team==t))continue;
+ if(!y)out.push([g,0,'']);else g.rounds.forEach((r,j)=>{if(y=='役満'?r[2]:r[1].includes(y))out.push([g,j,r[0]+' '+r[1].join('・')])})}
+window.res=out.sort((a,b)=>b[0].id.localeCompare(a[0].id));window.max=30;show()}
+function show(){$('list').innerHTML=`<p>${res.length}件</p>`+res.slice(0,max).map((x,j)=>`<div class="row"><div><b>${x[0].date}</b> ${x[2]}<br>${x[0].players.map(p=>p.name).join(' / ')}</div><button onclick="openG(${j})">牌譜を開く</button></div>`).join('')+(res.length>max?'<button onclick="max+=30;show()">もっと見る</button>':'')}
+function rank(){const ss=[...new Set(idx.map(g=>g.season))].at(-1),team={},me={};
+for(const g of idx)if(g.season==ss&&g.stage=='regular')for(const p of g.players){team[p.team]=(team[p.team]||0)+p.point;me[p.name]=(me[p.name]||0)+p.point}
+const tb=o=>'<table>'+Object.entries(o).sort((a,b)=>b[1]-a[1]).map((e,j)=>`<tr><td>${j+1}<td>${e[0]}<td>${e[1].toFixed(1)}`).join('')+'</table>';
+$('list').innerHTML=`<h3>${ss} レギュラー チーム</h3>${tb(team)}<h3>個人</h3>${tb(me)}`}
+async function openG(j){const[g,r]=res[j];G=await(await fetch(`data/${$('lg').value}/games/${g.id}.json`)).json();
+logs=G.rounds.map(x=>JSON.parse(decodeURIComponent(x.payload)));$('ctl').hidden=false;$('ttl').textContent=G.date+' '+g.id;
+$('rd').innerHTML=G.rounds.map((x,j)=>`<option value="${j}">${x.round}</option>`).join('');$('rd').value=r;load(r);$('ctl').scrollIntoView()}
+function load(r){const L=logs[r].log[0],names=logs[r].name,res=L.at(-1);
+const s={h:[0,1,2,3].map(p=>[...L[4+p*3]]),m:[[],[],[],[]],r:[[],[],[],[]],ri:[0,0,0,0],pt:[...L[1]],dora:L[2],wall:70,a:L[0][0]%4,ev:'',names};
+S=[];const snap=ev=>{s.ev=ev;S.push(structuredClone(s))};snap('配牌');
+const tp=[0,0,0,0],dp=[0,0,0,0];let p=s.a,drawn=null,need=true;
+const rm=(h,t)=>{let x=h.indexOf(t);if(x>=0)h.splice(x,1)};
+while(true){if(need){const t=L[5+p*3][tp[p]++];if(t===undefined)break;
+ if(typeof t=='number'){s.h[p].push(t);drawn=t;s.wall--;s.a=p;snap('')}
+ else{const l=t.match(/[a-z]/)[0],at=t.indexOf(l),ts=t.replace(/\D/g,'').match(/../g).map(Number),called=+t.slice(at+1,at+3);
+  const own=[...ts];own.splice(at/2,1);own.forEach(x=>rm(s.h[p],x));s.m[p].push(ts);s.a=p;drawn=null;snap({c:'チー',p:'ポン',m:'カン'}[l]);
+  if(l=='m'){dp[p]++;continue}}}
+ let d=L[6+p*3][dp[p]++];if(d===undefined)break;need=true;
+ if(typeof d=='string'&&/[ak]/.test(d)){const l=d.match(/[ak]/)[0],t=+d.slice(d.indexOf(l)+1,d.indexOf(l)+3);
+  if(l=='a'){s.h[p]=s.h[p].filter(x=>n(x)!=n(t));s.m[p].push([t,t,t,t])}else{rm(s.h[p],t);(s.m[p].find(m=>n(m[0])==n(t))||[]).push(t)}
+  snap('カン');continue}
+ let ri=false;if(typeof d=='string'){ri=true;d=+d.slice(1)}if(d==60)d=drawn;rm(s.h[p],d);s.h[p].sort((a,b)=>n(a)-n(b));s.r[p].push([d,ri]);s.a=p;
+ if(ri)s.ri[p]=1;snap(ri?'リーチ':'');if(ri){s.pt[p]-=1000}
+ let next=(p+1)%4;
+ for(let o=1;o<4;o++){const q=(p+o)%4,c=L[5+q*3][tp[q]];if(typeof c=='string'){const at=c.search(/[pm]/);if(at>=0&&n(+c.slice(at+1,at+3))==n(d)){const from=at==0?3:at==2?2:1;if((p-q+4)%4==from)next=q}}}
+ p=next}
+let ev=res[0];if(res[0]=='和了'){const info=res[2];s.a=info[0];ev=info[0]==info[1]?'ツモ':'ロン';
+ for(let x=1;x<res.length;x+=2)res[x].forEach((v,q)=>s.pt[q]+=v);s.big=/満貫|跳満|倍満|役満/.test(info[3]);s.text=names[info[0]]+' '+info.slice(3).join('　')}
+else{res[1]?.forEach((v,q)=>s.pt[q]+=v);s.text=res[0]}
+snap(ev);view=0;clearInterval(timer);timer=0;$('pb').textContent='再生';go(0)}
+function go(x){i=Math.max(0,Math.min(S.length-1,x));draw();const s=S[i],w=['リーチ','ポン','チー','カン'].includes(s.ev)?s.ev:(i==S.length-1&&s.big?s.ev+'！':'');
+const f=$('fx');f.className='';f.textContent=w;if(w){void f.offsetWidth;f.className='on';clearTimeout(f.t);f.t=setTimeout(()=>f.className='',s.big?2500:900)}}
+function play(){if(timer){clearInterval(timer);timer=0}else timer=setInterval(()=>i<S.length-1?go(i+1):play(),900);$('pb').textContent=timer?'一時停止':'再生'}
+// 向聴数
+function shanten(c,m){let best=8;const a=[...c];(function f(j,se,ta,pr){while(j<34&&!a[j])j++;
+ if(j>=34){best=Math.min(best,8-2*se-Math.min(ta,4-se)-pr);return}
+ const num=j<27?j%9:9,use=(ds,x,y,z)=>{if(ds.every(d=>a[j+d]>=ds.filter(e=>e==d).length)){ds.forEach(d=>a[j+d]--);f(j,se+x,ta+y,pr+z);ds.forEach(d=>a[j+d]++)}};
+ use([0,0,0],1,0,0);if(num<7)use([0,1,2],1,0,0);if(!pr)use([0,0],0,0,1);if(se+ta<4){use([0,0],0,1,0);if(num<8)use([0,1],0,1,0);if(num<7)use([0,2],0,1,0)}
+ const v=a[j];a[j]=0;f(j+1,se,ta,pr);a[j]=v})(0,m,0,0);
+if(!m){const y=[0,8,9,17,18,26,27,28,29,30,31,32,33];best=Math.min(best,13-y.filter(j=>c[j]).length-(y.some(j=>c[j]>1)?1:0),6-c.filter(v=>v>1).length+Math.max(0,7-c.filter(v=>v).length))}return best}
+function counts(h){const c=Array(34).fill(0);h.forEach(t=>c[k(t)]++);return c}
+function ukeire(c,m,seen){const b=shanten(c,m),list=[];let num=0;for(let j=0;j<34;j++){if(c[j]>3)continue;c[j]++;if(shanten(c,m)<b){const left=Math.max(0,4-seen[j]);list.push(j);num+=left}c[j]--}return{b,list,num}}
+function analyze(s){const p=(view)%4,h=s.h[p],m=s.m[p].length,seen=counts([...h,...s.dora,...s.r.flat().map(x=>x[0]),...s.m.flat(2)]);
+const c=counts(h),U=136-seen.reduce((a,b)=>a+b);let out=`<b>${s.names[p]}の手</b> `;
+if((h.length+m*3)%3==2){const best=[...new Set(h.map(n))].map(t=>{const d=[...c];d[k(t)]--;return{t,...ukeire(d,m,seen)}}).sort((a,b)=>a.b-b.b||b.num-a.num).slice(0,3);
+ return out+'何切る（牌効率のみ）'+best.map(x=>`<div>${T(x.t)} ${x.b?x.b+'向聴':'聴牌'} 受入${x.num}枚</div>`).join('')}
+const u=ukeire(c,m,seen);out+=u.b?u.b+'向聴':'聴牌';if(u.b<=1){out+=`　有効牌 ${u.list.map(j=>T(code(j))).join('')} 計${u.num}枚`}
+if(u.b==0){let miss=1;for(let x=0;x<Math.floor(s.wall/4);x++)miss*=Math.max(0,U-u.num-x)/(U-x);out+=`　ツモ和了確率の目安 ${(100-100*miss).toFixed(1)}%`}return out}
+function draw(){const s=S[i];$('board').innerHTML=`<div id="c">${logs[$('rd').value].log[0][0][1]}本場<br>残り${s.wall}枚<br>ドラ表示 ${s.dora.map(t=>T(t)).join('')}<h2>${s.ev}</h2></div>`+
+[0,1,2,3].map(o=>{const p=(view+o)%4,open=o==0||!$('hide').checked||(i==S.length-1&&s.big!==undefined&&p==s.a);
+return `<div class="s${o}"><div>${s.names[p]}　${s.pt[p]}点 ${s.ri[p]?'🔴リーチ':''}</div><div>${s.h[p].map(t=>open?T(t):'<span class="t back"></span>').join('')}　${s.m[p].map(m=>m.map(t=>T(t)).join('')).join(' ')}</div><div class="river">${s.r[p].map(x=>T(x[0],x[1]?'side':'')).join('')}</div></div>`}).join('');
+$('info').innerHTML=(s.ev=='リーチ'?`<p><b>リーチ時の残り山 ${s.wall}枚</b></p>`:'')+(i==S.length-1?`<h3>${s.text}</h3>`:'')+`<p>${analyze(s)}</p>`}
+function speak(){const text=logs.map((l,j)=>{const r=l.log[0].at(-1),nm=l.name;let t=G.rounds[j].round+'、';
+if(r[0]!='和了')return t+r[0];for(let x=1;x<r.length;x+=2){const d=r[x],[w,f,,sc]=r[x+1];t+=w==f?`${nm[w]}がツモ、${sc}。`:`${nm[f]}が${nm[w]}に${Math.abs(d[f])}点の放銃。`}return t}).join('。');
+speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';speechSynthesis.speak(u)}
+function mortal(){const j=JSON.stringify({title:['Mリーグ',G.date],name:logs[0].name,rule:{disp:'Mリーグ南喰赤',aka:1},log:logs.map(l=>l.log[0])});
+$('mo').innerHTML=`<p>下の牌譜をコピーして <a href="https://mjai.ekyu.moe/" target="_blank">Mortal解析サイト</a> の Custom log に貼り、Target player に ${view}（${logs[0].name[view]}）を指定して送信してください。</p><textarea rows="4" style="width:100%" readonly></textarea>`;
+const t=$('mo').querySelector('textarea');t.value=j;t.select();document.execCommand('copy')}
+$('lg').onchange=init;init();
+</script></html>
