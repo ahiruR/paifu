@@ -9,7 +9,7 @@ button{background:#1c7c2e;color:#fff;border:0;box-shadow:0 2px 4px #0003;cursor:
 #stage{display:flex;gap:8px;justify-content:center}#side{display:flex;flex-direction:column;width:96px}
 #wrap{flex:1;max-width:900px;background:#000;overflow:hidden;position:relative}
 #board{width:900px;height:900px;position:absolute;transform-origin:0 0}
-#tbl{position:absolute;inset:0;border:14px solid #d5d8dc;border-radius:36px;box-sizing:border-box;background:radial-gradient(#2395a4,#0f5966);transform:perspective(2200px) rotateX(18deg)}
+#tbl{position:absolute;inset:0;border:14px solid #d5d8dc;border-radius:36px;box-sizing:border-box;background:radial-gradient(#2e9b55,#0f5a2c);transform:perspective(2200px) rotateX(18deg)}
 .seat{position:absolute;inset:-14px;pointer-events:none}
 .hand{position:absolute;left:80px;bottom:26px;width:750px;display:flex;justify-content:space-between;align-items:flex-end}
 .river{position:absolute;left:348px;top:562px;width:230px}.rr{display:flex;height:46px}
@@ -29,12 +29,14 @@ button{background:#1c7c2e;color:#fff;border:0;box-shadow:0 2px 4px #0003;cursor:
 #tbl,.seat,.hand,.river,.plate,#c{position:static;transform:none;width:auto;height:auto}
 #tbl{border-width:3px;border-radius:12px;padding:6px;display:flex;flex-direction:column}.s0{order:-1}.seat{margin-bottom:10px}
 .hand{display:flex;flex-wrap:wrap;justify-content:flex-start}.t,.hand .t{width:23px;height:31px}.river{margin-top:6px}.rr{height:33px}.side{margin:0 4px}}
+.res{margin-top:4px}.res td,.res th{border:0;border-bottom:1px solid #dde;padding:2px 8px}.res span{font-size:11px}.row>div{min-width:0;overflow-x:auto}.row button{flex:none}
+@media(max-width:700px){.row{display:block}.res td,.res th{padding:2px 4px}}
 </style>
 <h2>牌譜ビューア</h2>
 <div id="home"><div><select id="lg"><option value="mleague">Mリーグ</option></select>
 <select id="sp"></select><select id="st"></select><select id="sy"></select><select id="sd"></select><button onclick="search()">検索</button><button onclick="rank()">順位表</button></div>
 <div id="list"></div></div>
-<div id="ctl" hidden><button onclick="history.back()">← 一覧に戻る</button><h3 id="ttl"></h3>
+<div id="ctl" hidden><button onclick="history.back()">← 一覧に戻る</button><h3 id="ttl"></h3><details><summary>最終結果</summary><div id="final" class="scroll"></div></details>
 <select id="rd" onchange="load(+this.value)"></select><div id="stage"><div id="wrap"><div id="board"></div></div><div id="side"><button onclick="play()" id="pb">再生</button><button onclick="go(i+1)">進む</button><button onclick="go(i-1)">戻る</button><button onclick="go(0)">最初</button><button onclick="view=(view+1)%4;draw()">視点を回す</button><button onclick="sheet()">成績表</button><button onclick="speak()">音声</button><button onclick="mortal()">Mortal解析</button><label><input type="checkbox" id="hide" onchange="draw()">他家を伏せる</label></div></div><div id="mo"></div><div id="sheet" class="scroll"></div><div id="info"></div></div><div id="fx"></div>
 <script>
 const $=x=>document.getElementById(x),Y=['一','二','三','四','五','六','七','八','九'],Z='東南西北白發中';
@@ -52,13 +54,15 @@ function search(){const[p,t,y,d]=['sp','st','sy','sd'].map(x=>$(x).value),out=[]
 for(const g of idx){if(d&&g.date!=d||p&&!g.players.some(x=>x.name==p)||t&&!g.players.some(x=>x.team==t))continue;
  if(!y)out.push([g,0,'']);else g.rounds.forEach((r,j)=>{if(r[1].includes(y))out.push([g,j,r[0]+' '+r[1].join('・')])})}
 window.res=out.sort((a,b)=>b[0].id.localeCompare(a[0].id));window.max=30;show()}
-function show(){$('list').innerHTML=`<p>${res.length}件</p>`+res.slice(0,max).map((x,j)=>`<div class="row"><div><b>${x[0].date}</b> ${x[2]}<br>${x[0].players.map(p=>nm(p.name)).join(' ')}</div><button onclick="openG(${j})">牌譜を開く</button></div>`).join('')+(res.length>max?'<button onclick="max+=30;show()">もっと見る</button>':'')}
+function result(g){const U=[50,10,-10,-30],P=g.players;return '<table class="res"><tr><th></th><th>チーム（選手）</th><th>持ち点</th><th>順位</th><th>ポイント</th></tr>'+P.map((p,j)=>{const t=P.filter(q=>q.rank==p.rank).length,u=U.slice(p.rank-1,p.rank-1+t).reduce((a,b)=>a+b,0)/t;
+return `<tr><td>${['起家','南家','西家','北家'][j]}</td><td style="text-align:left">${nm(p.name)}</td><td>${Math.round((p.point-u)*1000+30000).toLocaleString()}</td><td>${p.rank}着</td><td style="color:${p.point<0?'#c22':'#14c'}">${p.point>0?'+':''}${p.point.toFixed(1)}</td></tr>`}).join('')+'</table>'}
+function show(){$('list').innerHTML=`<p>${res.length}件</p>`+res.slice(0,max).map((x,j)=>`<div class="row"><div><b>${x[0].date}</b> ${x[2]}<br>${result(x[0])}</div><button onclick="openG(${j})">牌譜を開く</button></div>`).join('')+(res.length>max?'<button onclick="max+=30;show()">もっと見る</button>':'')}
 function rank(){const ss=[...new Set(idx.map(g=>g.season))].at(-1),team={},me={};
 for(const g of idx)if(g.season==ss&&g.stage=='regular')for(const p of g.players){team[p.team]=(team[p.team]||0)+p.point;me[p.name]=(me[p.name]||0)+p.point}
 const tb=o=>'<table>'+Object.entries(o).sort((a,b)=>b[1]-a[1]).map((e,j)=>`<tr><td>${j+1}<td>${TC[e[0]]?chip(e[0],e[0]):nm(e[0])}<td>${e[1].toFixed(1)}`).join('')+'</table>';
 $('list').innerHTML=`<h3>${ss} レギュラー チーム</h3>${tb(team)}<h3>個人</h3>${tb(me)}`}
 async function openG(j){const[g,r]=res[j];G=await(await fetch(`data/${$('lg').value}/games/${g.id}.json`)).json();
-logs=G.rounds.map(x=>JSON.parse(decodeURIComponent(x.payload)));if(!logs.length){alert('この試合の牌譜はまだ公開されていません');return}$('home').hidden=true;$('ctl').hidden=false;location.hash='game';$('ttl').textContent=G.date+' '+g.id;
+logs=G.rounds.map(x=>JSON.parse(decodeURIComponent(x.payload)));if(!logs.length){alert('この試合の牌譜はまだ公開されていません');return}$('home').hidden=true;$('ctl').hidden=false;location.hash='game';$('ttl').textContent=G.date+' '+g.id;$('final').innerHTML=result(G);
 $('rd').innerHTML=G.rounds.map((x,j)=>`<option value="${j}">${x.round}</option>`).join('');$('rd').value=r;load(r);scrollTo(0,0)}
 function load(r){const L=logs[r].log[0],names=logs[r].name,res=L.at(-1);
 const s={h:[0,1,2,3].map(p=>[...L[4+p*3]]),m:[[],[],[],[]],r:[[],[],[],[]],ri:[0,0,0,0],md:[[],[],[],[]],pt:[...L[1]],dora:L[2],wall:70,a:L[0][0]%4,ev:'',names};
@@ -108,7 +112,7 @@ setInterval(()=>{if(!S)return;diff=!diff;document.querySelectorAll('[data-pt]').
 function meld(s,p,j){const m=s.m[p][j],c=s.md[p][j];return `<span class="meld">${m.map((t,x)=>c<0&&(x==0||x==3)?'<span class="t back"></span>':T(t,c>=0&&(x==c||(m.length==4&&c<3&&x==3))?'side':'')).join('')}</span>`}
 function draw(){const s=S[i],L=logs[$('rd').value].log[0];let seats='',plates='';
 for(let o=0;o<4;o++){const p=(view+o)%4,open=o==0||!$('hide').checked||(i==S.length-1&&s.big!==undefined&&p==s.a),sh=shanten(counts(s.h[p]),s.m[p].length);
-const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(s.names[p],TM[s.names[p]])} <small>${SH[TM[s.names[p]]]||''}</small><br><b data-pt="${p}">${ptText(p)}</b>　${open?(sh>0?sh+'向聴':'聴牌'):''} ${s.ri[p]?'🔴立直':''}</div>`;
+const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(`${SH[TM[s.names[p]]]||''}（${s.names[p]}）`,TM[s.names[p]])}<br><b data-pt="${p}">${ptText(p)}</b>　${open?(sh>0?sh+'向聴':'聴牌'):''} ${s.ri[p]?'🔴立直':''}</div>`;
 let rows='';for(let x=0;x<s.r[p].length;x+=6)rows+=`<div class="rr">${s.r[p].slice(x,x+6).map(d=>T(d[0],(d[1]?'side ':'')+(d[2]?'yel':''))).join('')}</div>`;
 const body=`<div class="hand"><div>${s.h[p].map(t=>open?T(t):'<span class="t back"></span>').join('')}</div><div>${s.m[p].map((m,j)=>meld(s,p,j)).reverse().join('')}</div></div><div class="river">${rows}</div>`;
 seats+=`<div class="seat s${o}" style="${innerWidth>700?`transform:rotate(${-90*o}deg)`:''}">${innerWidth<=700?plate:''}${body}</div>`;if(innerWidth>700)plates+=plate}
@@ -133,7 +137,7 @@ $('mo').innerHTML=`<p>下の牌譜をコピーして <a href="https://mjai.ekyu.
 const t=$('mo').querySelector('textarea');t.value=j;t.select();document.execCommand('copy')}
 const TC={'赤坂ドリブンズ':'#168a45','EX風林火山':'#9e1b1b','KONAMI 麻雀格闘倶楽部':'#e0002a','渋谷ABEMAS':'#9a7b14','セガサミーフェニックス':'#e8590c','TEAM RAIDEN / 雷電':'#8a7400','U-NEXT Pirates':'#0083c4','KADOKAWAサクラナイツ':'#d9548a','BEAST X':'#1d3f94','EARTH JETS':'#0f8f8a'},TM={};
 function chip(text,team){return `<span style="background:${TC[team]||'#555'};color:#fff;border-radius:4px;padding:1px 6px;display:inline-block;margin:1px">${text}</span>`}
-function nm(name){return TM[name]?chip(`${name}（${TM[name]}）`,TM[name]):name}
+function nm(name){return TM[name]?chip(`${TM[name]}（${name}）`,TM[name]):name}
 onhashchange=()=>{if(!location.hash){clearInterval(timer);timer=0;speechSynthesis.cancel();$('pb').textContent='再生';$('ctl').hidden=true;$('home').hidden=false}};
 if(location.hash)history.replaceState(null,'',location.pathname);
 $('lg').onchange=init;init();
