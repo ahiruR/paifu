@@ -93,6 +93,11 @@ button:hover{background:var(--ink);color:var(--paper);transform:none;filter:none
 .river{margin-top:3px}.river .t{width:17px;height:23px}.rr{height:25px}.river .side{margin:0 3px}.river .tsumo{margin:0}.stick{height:5px;margin-top:2px;width:80px}
 #side{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:3px;padding:6px;background:var(--paper);width:auto}#side button{flex:none;width:46px;height:44px}}
 @media(max-width:700px){.res{font-size:11px;letter-spacing:0;width:100%}.res td,.res th{padding:2px 3px}.res span{font-size:10px;padding:0 3px}.row{padding:14px 0}}
+#yk b{font-size:clamp(56px,15vw,190px)!important;white-space:nowrap}
+#yk .kanji{position:absolute;font-style:normal;font-size:90vmin;opacity:0;line-height:1;animation:kanji 4s 1.6s both;z-index:-1}@keyframes kanji{20%{opacity:.55;transform:scale(1)}0%{transform:scale(3)}to{opacity:.3;transform:scale(1.1)}}
+#yk .ring{position:absolute;left:50%;top:50%;animation:spin 7s linear}#yk u{position:absolute;text-decoration:none;margin:-23px -17px;animation:orbit 2.4s .2s cubic-bezier(.2,.8,.2,1) both}
+@keyframes orbit{from{opacity:0;transform:rotate(var(--a)) translateY(-90vmax) rotate(720deg)}to{transform:rotate(var(--a)) translateY(-40vmin)}}@keyframes spin{to{transform:rotate(200deg)}}
+.plate .wait{flex-basis:100%;font-size:11px;line-height:1.4}.plate .wait .t{width:15px;height:21px;box-shadow:0 1px 0 #c8a24a}
 </style>
 <div id="veil"></div><div id="title"><p>一打一打を、もう一度。</p><h1>牌譜ビューア</h1><button onclick="veil(()=>$('title').className='gone')">Enter — はじめる</button></div><div id="yk"><canvas id="ykc"></canvas><div id="ykt"></div></div><h2>牌譜ビューア</h2>
 <div id="home"><div><select id="lg"><option value="mleague">Mリーグ</option></select>
@@ -165,9 +170,9 @@ function jump(d){const r=+$('rd').value+d;if(logs[r]){$('rd').value=r;load(r)}}
 function turn(d){for(let x=i+d;x>=0&&x<S.length;x+=d)if(S[x].tm==view&&!S[x].ev)return go(x)}
 let AC;
 function boom(f,at,d,type='sine',vol=.3){const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);if(type=='sine')o.frequency.exponentialRampToValueAtTime(40,t+d);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d)}
-function yakuman(x,s){const cv=$('ykc');if(!cv.getContext)return;const e=$('yk'),g=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight,col=TC[TM[s.names[x.p]]]||'#c9a44c';
+function yakuman(x,s){const cv=$('ykc');if(!cv.getContext)return;const e=$('yk'),g=cv.getContext('2d'),W=cv.width=innerWidth,H=cv.height=innerHeight,names0=evalWin(x).filter(y=>y[1]>=13).map(y=>y[0]),TH={国士無双:['#d81b3c','無双',[11,19,21,29,31,39,41,42,43,44,45,46,47]],大三元:['#e8a317','龍',[45,46,47]],四暗刻:['#6a3fd0','闇',[]],小四喜:['#1e9bd7','風',[41,42,43,44]],大四喜:['#1e9bd7','嵐',[41,42,43,44]],字一色:['#c9a44c','字',[41,42,43,44,45,46,47]],緑一色:['#19a552','翠',[32,33,34,36,38,46]],清老頭:['#b8321e','老',[11,19,21,29,31,39]],九蓮宝燈:['#e5578f','蓮',[11,12,13,14,15,16,17,18,19]]}[names0[0]]||['#f0b323','極',[]],col=TH[0];
 const hand=[...x.h,...x.m.flatMap(m=>m[0])],names=evalWin(x).filter(y=>y[1]>=13).map(y=>y[0]);
-$('ykt').innerHTML=`<div class="bar" style="background:${col}">${s.names[x.p]}　${x.tsumo?'ツモ':'ロン'}</div><div class="tiles">${hand.map((t,k)=>`<i style="animation-delay:${.3+k*.13}s">${T(t)}</i>`).join('')}</div><b>${[...'役満'].map((c,k)=>`<em style="animation-delay:${2.5+k*.35}s">${c}</em>`).join('')}</b><span>${names.join('・')}</span>`;
+$('ykt').innerHTML=`<i class="kanji" style="color:${col}">${TH[1]}</i><div class="ring">${TH[2].map((t,k)=>`<u style="--a:${k*360/TH[2].length}deg">${T(t)}</u>`).join('')}</div><div class="bar" style="background:${col}">${s.names[x.p]}　${x.tsumo?'ツモ':'ロン'}</div><div class="tiles">${hand.map((t,k)=>`<i style="animation-delay:${.3+k*.13}s">${T(t)}</i>`).join('')}</div><b>${[...(names[0]||'役満')].map((c,k)=>`<em style="animation-delay:${2.5+k*.35}s">${c}</em>`).join('')}</b><span>役満　${names.slice(1).join('・')}</span>`;
 e.style.display='block';e.className='';void e.offsetWidth;e.className='run';
 try{AC=AC||new AudioContext();AC.resume();hand.forEach((t,k)=>boom(500+k*45,.3+k*.13,.08,'square',.08));boom(160,2.5,.7,'sine',.8);boom(160,2.85,.9,'sine',.8);[523,659,784,1047,784,1047,1319].forEach((f,k)=>boom(f,3.5+k*.16,k==6?1.4:.22,'sawtooth',.12))}catch(err){}
 const P=Array.from({length:260},(_,k)=>({a:Math.random()*7,v:120+Math.random()*700,x:Math.random()*W,c:['#ffe27a',col,'#fff','#ff5a2e'][k%4]})),t0=Date.now();let done=false;
@@ -200,16 +205,17 @@ if(u.b==0){let miss=1;for(let x=0;x<Math.floor(s.wall/4);x++)miss*=Math.max(0,U-
 const SH={'赤坂ドリブンズ':'ドリブンズ','EX風林火山':'風林火山','KONAMI 麻雀格闘倶楽部':'格闘倶楽部','渋谷ABEMAS':'ABEMAS','セガサミーフェニックス':'フェニックス','TEAM RAIDEN / 雷電':'雷電','U-NEXT Pirates':'Pirates','KADOKAWAサクラナイツ':'サクラナイツ','BEAST X':'BEAST X','EARTH JETS':'JETS'};
 let diff=false;
 const meldSeen=s=>s.m.flatMap((a,q)=>a.flatMap((m,j)=>m.filter((_,x)=>x!=s.md[q][j])));
-function info1(s,p){const c=counts(s.h[p]),m=s.m[p].length,seen=counts([...(s.ri[p]?s.h.flat():s.h[p]),...s.dora,...s.r.flatMap(r=>r.map(x=>x[0])),...meldSeen(s)]),sh=shanten(c,m);if((s.h[p].length+m*3)%3!=1||sh>1)return{sh};
-const u=ukeire(c,m,seen),U=136-seen.reduce((a,b)=>a+b),N=Math.floor(s.wall/4),a=u.num/U,b=6/U;let P=0;
-if(sh==0)P=1-(1-a)**N;else for(let k=1;k<=N;k++)P+=a*(1-a)**(k-1)*(1-(1-b)**(N-k));return{sh,u,seen,rate:(P*100).toFixed(1)}}
+function info1(s,p){let h=s.h[p];if(h.length%3==2)h=h.slice(0,-1);const c=counts(h),m=s.m[p].length,seen=counts([...(s.ri[p]?[...s.h.flat()]:h),...s.dora,...s.r.flatMap(r=>r.map(x=>x[0])),...meldSeen(s)]),sh=shanten(c,m);
+const u=ukeire(c,m,seen),U=136-seen.reduce((a,b)=>a+b),N=Math.floor(s.wall/4),step=[u.num/U];for(let k=0;k<sh;k++)step.push((k==sh-1?6:16)/U);
+let st=[1,...Array(sh+1).fill(0)];for(let t=0;t<N;t++)for(let k=sh;k>=0;k--){const q=st[k]*Math.min(1,step[k]);st[k]-=q;st[k+1]+=q}return{sh,u,seen,rate:(st[sh+1]*100).toFixed(1)}}
 const ptText=p=>{const s=S[i],base=(view)%4;return diff&&p!=base?(s.pt[p]-s.pt[base]>0?'+':'')+(s.pt[p]-s.pt[base]):s.pt[p]};
 setInterval(()=>{if(!S)return;diff=!diff;document.querySelectorAll('[data-pt]').forEach(e=>e.textContent=ptText(+e.dataset.pt))},3000);
 function meld(s,p,j){const m=s.m[p][j],c=s.md[p][j];return `<span class="meld">${m.map((t,x)=>c<0&&(x==0||x==3)?'<span class="t back"></span>':T(t,c>=0&&(x==c||(m.length==4&&c<3&&x==3))?'side':'')).join('')}</span>`}
 function draw(){const s=S[i],L=logs[$('rd').value].log[0];let seats='',plates='',waits='';
 for(let o=0;o<4;o++){const p=(view+o)%4,open=o==0||!hideOn||(i==S.length-1&&s.big!==undefined&&p==s.a),f=info1(s,p),sh=f.sh;
-if(open&&f.u)waits+=`<div>${s.names[p]} ${s.ri[p]?'立直の待ち・実際の残り':sh?'有効牌':'待ち'}（計${f.u.num}枚） ${f.u.list.map(j=>T(code(j))+'×'+Math.max(0,4-f.seen[j])).join(' ')}</div>`;
-const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(SH[TM[s.names[p]]]||TM[s.names[p]],TM[s.names[p]])}<br>${s.names[p]}<br><b data-pt="${p}">${ptText(p)}</b>　${open?(sh>0?sh+'向聴':'聴牌')+(f.rate?` 和了率約${f.rate}%`:''):''} ${s.ri[p]?'🔴立直':''}</div>`;
+const list=f.u.list.map(j=>T(code(j))+'×'+Math.max(0,4-f.seen[j])).join(' ');
+if(open&&sh==1)waits+=`<div>${s.names[p]} 有効牌（計${f.u.num}枚） ${list}</div>`;
+const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(SH[TM[s.names[p]]]||TM[s.names[p]],TM[s.names[p]])}<br>${s.names[p]}<br><b data-pt="${p}">${ptText(p)}</b>　${open?(sh>0?sh+'向聴':'聴牌')+` ツモ約${f.rate}%`:''} ${s.ri[p]?'🔴立直':''}${open&&sh==0?`<div class="wait">${s.ri[p]?'実際の残り':'待ち'} ${f.u.num}枚 ${list}</div>`:''}</div>`;
 let rows='';for(let x=0;x<s.r[p].length;x+=6)rows+=`<div class="rr">${s.r[p].slice(x,x+6).map(d=>T(d[0],(d[1]?'side ':'')+(d[2]?'yel':''))).join('')}</div>`;
 const body=`<div class="hand"><div>${s.h[p].map((t,j)=>{const c=s.tm==p&&j==s.h[p].length-1?'tsumo':'';return open?T(t,c):`<span class="t back ${c}"></span>`}).join('')}</div><div>${s.m[p].map((m,j)=>meld(s,p,j)).reverse().join('')}</div></div>${s.ri[p]?'<div class="stick"></div>':''}<div class="river">${rows}</div>`;
 seats+=`<div class="seat s${o}" style="${innerWidth>700?`transform:rotate(${-90*o}deg)`:''}">${innerWidth<=700?plate:''}${body}</div>`;if(innerWidth>700)plates+=plate}
@@ -227,9 +233,11 @@ const next=logs[j+1]?.log[0][1][p],end=next??L[1][p]+d-(ri&&!lost?1000:0),v=end-
 h+=`<td>${res}</td><td style="color:${v<0?'#c22':'#14c'}">${v||''}</td><td><b>${end}</b></td><td>${ri?'立直':''}${calls?calls+'副露':''}</td>`}h+='</tr>'});
 h+='<tr><th>結果</th>'+fin.map(p=>`<th colspan="4">${p?`${p.rank}着　${p.point}pt`:''}</th>`).join('')+'</tr></table>';$('sheet').innerHTML=h;$('sheet').scrollIntoView()}
 const YOMI=Object.fromEntries("伊達朱里紗:だてありさ,瑞原明奈:みずはらあきな,多井隆晴:おおいたかはる,白鳥翔:しらとりしょう,日向藍子:ひなたあいこ,魚谷侑未:うおたにゆうみ,茅森早香:かやもりさやか,東城りお:とうじょうりお,萩原聖人:はぎわらまさと,瀬戸熊直樹:せとくまなおき,内川幸太郎:うちかわこうたろう,勝又健志:かつまたけんじ,二階堂亜樹:にかいどうあき,二階堂瑠美:にかいどうるみ,滝沢和典:たきざわかずのり,佐々木寿人:ささきひさと,堀慎吾:ほりしんご,渋川難波:しぶかわなんば,小林剛:こばやしごう,朝倉康心:あさくらこうしん,仲林圭:なかばやしけい,猿川真寿:さるかわまさとし,菅原千瑛:すがわらひろえ,園田賢:そのだけん,沢崎誠:さわざきまこと,醍醐大:だいごひろし,浅井堂岐:あさいたかき,逢川恵夢:あいかわめぐむ,渡辺太:わたなべふとし,本田朋広:ほんだともひろ".split(",").map(x=>x.split(":")));
-function speak(){const text=logs.map((l,j)=>{const r=l.log[0].at(-1),nm=l.name;let t=G.rounds[j].round+'、';
+const kyoku=r=>r.replace(/([東南西北])(\d)局(\d+)本場/,(a,w,k,h)=>({東:'とん',南:'なん',西:'しゃあ',北:'ぺい'})[w]+['','いっきょく','にきょく','さんきょく','よんきょく'][k]+(+h?'、'+(['','いっぽんば','にほんば','さんぼんば','よんほんば','ごほんば','ろっぽんば','ななほんば','はっぽんば','きゅうほんば'][h]||h+'ほんば'):''));
+const yomiText=t=>t.replace(/流局/g,'りゅうきょく').replace(/(\d+)符/g,'$1ふ、').replace(/飜/g,'はん、').replace(/三倍満/g,'さんばいまん').replace(/倍満/g,'ばいまん').replace(/跳満/g,'はねまん').replace(/役満/g,'やくまん').replace(/満貫/g,'まんがん').replace(/点∀/g,'てんオール').replace(/(\d)-(\d)/g,'$1、$2').replace(/放銃/g,'ほうじゅう');
+function speak(){const text=logs.map((l,j)=>{const r=l.log[0].at(-1),nm=l.name;let t=kyoku(G.rounds[j].round)+'。';
 if(r[0]!='和了')return t+r[0];for(let x=1;x<r.length;x+=2){const d=r[x],[w,f,,sc]=r[x+1],y=k=>YOMI[nm[k]]||nm[k];t+=w==f?`${y(w)}がツモ、${sc}。`:`${y(f)}が${y(w)}に${Math.abs(d[f])}点の放銃。`}return t}).join('。');
-speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-JP';speechSynthesis.speak(u)}
+speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(yomiText(text));u.lang='ja-JP';speechSynthesis.speak(u)}
 function mortal(){const j=JSON.stringify({title:['Mリーグ',G.date],name:logs[0].name,rule:{disp:'Mリーグ南喰赤',aka:1},log:logs.map(l=>l.log[0])});
 $('mo').innerHTML=`<p>下の牌譜をコピーして <a href="https://mjai.ekyu.moe/" target="_blank">Mortal解析サイト</a> の Custom log に貼り、Target player に ${view}（${logs[0].name[view]}）を指定して送信してください。</p><textarea rows="4" style="width:100%" readonly></textarea>`;
 const t=$('mo').querySelector('textarea');t.value=j;t.select();document.execCommand('copy')}
