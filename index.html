@@ -92,7 +92,9 @@ button:hover{background:var(--ink);color:var(--paper);transform:none;filter:none
 .hand{flex-wrap:nowrap;margin-top:2px}.hand>div{white-space:nowrap}.t,.hand .t{width:calc((100vw - 76px)/16);height:calc((100vw - 76px)/11.8);box-shadow:0 2px 0 #c8a24a}.hand .tsumo{margin-left:5px;transform:translateY(-3px)}
 .river{margin-top:3px}.river .t{width:17px;height:23px}.rr{height:25px}.river .side{margin:0 3px}.river .tsumo{margin:0}.stick{height:5px;margin-top:2px;width:80px}
 #side{position:fixed;left:0;right:0;bottom:0;z-index:8;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:3px;padding:6px;background:var(--paper);width:auto}#side button{flex:none;width:46px;height:44px}}
-@media(prefers-reduced-motion:reduce)</div><div id="title"><p>一打一打を、もう一度。</p><h1>牌譜ビューア</h1><button onclick="veil(()=>$('title').className='gone')">Enter — はじめる</button></div><div id="yk"><canvas id="ykc"></canvas><div id="ykt"></div></div><h2>牌譜ビューア</h2>
+@media(max-width:700px){.res{font-size:11px;letter-spacing:0;width:100%}.res td,.res th{padding:2px 3px}.res span{font-size:10px;padding:0 3px}.row{padding:14px 0}}
+</style>
+<div id="veil"></div><div id="title"><p>一打一打を、もう一度。</p><h1>牌譜ビューア</h1><button onclick="veil(()=>$('title').className='gone')">Enter — はじめる</button></div><div id="yk"><canvas id="ykc"></canvas><div id="ykt"></div></div><h2>牌譜ビューア</h2>
 <div id="home"><div><select id="lg"><option value="mleague">Mリーグ</option></select>
 <select id="sp"></select><select id="sp2"></select><select id="st"></select><select id="sy"></select><select id="sd"></select><select id="sw"><option value="">卓（すべて）</option><option value="A">白卓</option><option value="B">黒卓</option></select><select id="sn"><option value="">何試合目（すべて）</option><option value="1">1試合目</option><option value="2">2試合目</option></select><button onclick="search()">検索</button><button onclick="resetQ()">条件を初期化</button><button id="favb" onclick="favOnly=!favOnly;this.classList.toggle('on');search()">★お気に入り</button><button onclick="rank()">順位表</button></div>
 <div id="list"></div></div>
@@ -176,6 +178,7 @@ else{const u=t-2.5;g.save();g.translate(W/2,H/2);g.rotate(u*.7);g.fillStyle=col;
 for(const start of[0,.35,1]){const r=(u-start)*W*1.4;if(r>0&&r<W*1.4){g.strokeStyle='#ffe9a0';g.lineWidth=28*(1-r/(W*1.4));g.beginPath();g.arc(W/2,H/2,r,0,7);g.stroke()}}
 if(u>1)for(const p of P){const y=((u-1)*p.v*.7+p.a*90)%H;g.fillStyle=p.c;g.fillRect(p.x+Math.sin(u*4+p.a)*30,y,9,14*Math.abs(Math.sin(u*6+p.a))+2)}}
 if([2.5,2.85,3.5].some(k=>t>k&&t<k+.08)){g.fillStyle='#fffd';g.fillRect(0,0,W,H)}requestAnimationFrame(f)})()}
+function veil(f){const v=$('veil');v.className='';void v.offsetWidth;v.className='go';setTimeout(f,520)}
 function play(){if(timer){clearInterval(timer);timer=0}else timer=setInterval(()=>i<S.length-1?go(i+1):play(),900);$('pb').textContent=timer?'❚❚':'▶'}
 // 向聴数
 const memo=new Map();
