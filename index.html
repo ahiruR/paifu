@@ -17,8 +17,8 @@ button{background:#1c7c2e;color:#fff;border:0;box-shadow:0 2px 4px #0003;cursor:
 .hand .t{width:43px;height:59px}.back{background:#d8a21c!important}
 .yel{filter:sepia(1) saturate(6) hue-rotate(-5deg)}
 .side{transform:rotate(90deg);margin:0 6px}.meld{display:inline-flex;margin-left:8px;align-items:flex-end}
-.plate{position:absolute;width:180px;background:#0009;color:#fff;border-radius:10px;padding:8px;font-size:14px;line-height:1.7}
-.p0{left:100px;top:660px}.p1{left:620px;top:660px}.p2{left:620px;top:120px}.p3{left:100px;top:120px}
+.plate{position:absolute;box-sizing:border-box;width:176px;background:#0009;color:#fff;border-radius:10px;padding:8px;font-size:14px;line-height:1.7}
+.p0{left:100px;top:660px}.p1{left:608px;top:660px}.p2{left:608px;top:120px}.p3{left:100px;top:120px}
 #c{position:absolute;left:356px;top:356px;width:188px;height:188px;background:#111c;color:#fff;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px}
 #c .t{width:24px;height:33px}#info .t,#mo .t{width:26px;height:36px}
 #fx{position:fixed;inset:0;display:none;place-items:center;font-size:18vw;font-weight:900;color:#ffd83d;text-shadow:0 0 20px #c00,4px 4px #600;pointer-events:none;z-index:9}
@@ -36,7 +36,7 @@ button{background:#1c7c2e;color:#fff;border:0;box-shadow:0 2px 4px #0003;cursor:
 </style>
 <h2>牌譜ビューア</h2>
 <div id="home"><div><select id="lg"><option value="mleague">Mリーグ</option></select>
-<select id="sp"></select><select id="sp2"></select><select id="st"></select><select id="sy"></select><select id="sd"></select><button onclick="search()">検索</button><button onclick="rank()">順位表</button></div>
+<select id="sp"></select><select id="sp2"></select><select id="st"></select><select id="sy"></select><select id="sd"></select><select id="sw"><option value="">卓（すべて）</option><option value="A">白卓</option><option value="B">黒卓</option></select><button onclick="search()">検索</button><button onclick="rank()">順位表</button></div>
 <div id="list"></div></div>
 <div id="ctl" hidden><button onclick="history.back()">← 一覧に戻る</button><h3 id="ttl"></h3><details><summary>最終結果</summary><div id="final" class="scroll"></div></details>
 <select id="rd" onchange="load(+this.value)"></select><input type="range" id="seek" min="0" value="0" style="width:100%" oninput="go(+this.value)"><div id="stage"><div id="wrap"><div id="board"></div></div><div id="side"><button onclick="play()" id="pb">再生</button><button onclick="go(i+1)">進む</button><button onclick="go(i-1)">戻る</button><button onclick="go(0)">最初</button><button onclick="view=(view+1)%4;draw()">視点を回す</button><button onclick="sheet()">成績表</button><button onclick="speak()">音声</button><button onclick="speechSynthesis.cancel()">音声停止</button><button onclick="mortal()">Mortal解析</button><label><input type="checkbox" id="hide" onchange="draw()">他家を伏せる</label></div></div><div id="mo"></div><div id="sheet" class="scroll"></div><div id="info"></div></div><div id="fx"></div><div id="win"></div>
@@ -54,7 +54,7 @@ set('sp','選手（すべて）',uniq(P.map(p=>p.name)));set('sp2','対戦相手
 set('sy','役（指定なし）','役満 清一色 ホンイツ ジュンチャン 混老頭 ダブリー 槍槓 嶺上開花 国士無双 四暗刻 大三元 小四喜 大四喜 字一色 緑一色 清老頭 九蓮宝燈 四槓子 天和 地和 七対子 三色同順 一気通貫 対々和 三暗刻 三色同刻 小三元 二盃口 三槓子 一発 海底撈月 河底撈魚'.split(' '));idx.forEach(g=>g.players.forEach(p=>TM[p.name]=p.team));
 set('sd','日付（すべて）',uniq(idx.map(g=>g.date)).reverse())}
 function search(){const[p,t,y,d]=['sp','st','sy','sd'].map(x=>$(x).value),out=[];
-for(const g of idx){if($('sp2').value&&!g.players.some(x=>x.name==$('sp2').value)||d&&g.date!=d||p&&!g.players.some(x=>x.name==p)||t&&!g.players.some(x=>x.team==t))continue;
+for(const g of idx){const w=$('sw').value;if(w&&g.id.slice(-2,-1)!=w)continue;if($('sp2').value&&!g.players.some(x=>x.name==$('sp2').value)||d&&g.date!=d||p&&!g.players.some(x=>x.name==p)||t&&!g.players.some(x=>x.team==t))continue;
  if(!y)out.push([g,0,'']);else g.rounds.forEach((r,j)=>{if(r[1].includes(y))out.push([g,j,r[0]+' '+r[1].join('・')])})}
 window.res=out.sort((a,b)=>b[0].id.localeCompare(a[0].id));window.max=30;show()}
 function result(g){const U=[50,10,-10,-30],P=g.players;return '<table class="res"><tr><th></th><th>チーム（選手）</th><th>持ち点</th><th>順位</th><th>ポイント</th></tr>'+P.map((p,j)=>{const t=P.filter(q=>q.rank==p.rank).length,u=U.slice(p.rank-1,p.rank-1+t).reduce((a,b)=>a+b,0)/t;
@@ -126,16 +126,16 @@ function meld(s,p,j){const m=s.m[p][j],c=s.md[p][j];return `<span class="meld">$
 function draw(){const s=S[i],L=logs[$('rd').value].log[0];let seats='',plates='',waits='';
 for(let o=0;o<4;o++){const p=(view+o)%4,open=o==0||!$('hide').checked||(i==S.length-1&&s.big!==undefined&&p==s.a),f=info1(s,p),sh=f.sh;
 if(open&&f.u)waits+=`<div>${s.names[p]} ${sh?'有効牌':'待ち'}（計${f.u.num}枚） ${f.u.list.map(j=>T(code(j))+'×'+Math.max(0,4-f.seen[j])).join(' ')}</div>`;
-const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(`${SH[TM[s.names[p]]]||''}（${s.names[p]}）`,TM[s.names[p]])}<br><b data-pt="${p}">${ptText(p)}</b>　${open?(sh>0?sh+'向聴':'聴牌')+(f.rate?` 和了率約${f.rate}%`:''):''} ${s.ri[p]?'🔴立直':''}</div>`;
+const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(SH[TM[s.names[p]]]||TM[s.names[p]],TM[s.names[p]])}<br>${s.names[p]}<br><b data-pt="${p}">${ptText(p)}</b>　${open?(sh>0?sh+'向聴':'聴牌')+(f.rate?` 和了率約${f.rate}%`:''):''} ${s.ri[p]?'🔴立直':''}</div>`;
 let rows='';for(let x=0;x<s.r[p].length;x+=6)rows+=`<div class="rr">${s.r[p].slice(x,x+6).map(d=>T(d[0],(d[1]?'side ':'')+(d[2]?'yel':''))).join('')}</div>`;
 const body=`<div class="hand"><div>${s.h[p].map(t=>open?T(t):'<span class="t back"></span>').join('')}</div><div>${s.m[p].map((m,j)=>meld(s,p,j)).reverse().join('')}</div></div>${s.ri[p]?'<div class="stick"></div>':''}<div class="river">${rows}</div>`;
 seats+=`<div class="seat s${o}" style="${innerWidth>700?`transform:rotate(${-90*o}deg)`:''}">${innerWidth<=700?plate:''}${body}</div>`;if(innerWidth>700)plates+=plate}
-$('board').innerHTML=`<div id="tbl"><div id="c"><b>${$('rd').selectedOptions?.[0]?.text||''}</b><div>残り ${s.wall}枚</div><div>ドラ ${s.dora.map(t=>T(t)).join('')}</div><h3 style="margin:4px">${s.ev}</h3></div>${seats}${plates}</div>`;fit();
+$('board').innerHTML=`<div id="tbl"><div id="c"><div>${table(G)}</div><b>${$('rd').selectedOptions?.[0]?.text||''}</b><div>残り ${s.wall}枚</div><div>ドラ ${s.dora.map(t=>T(t)).join('')}</div><h3 style="margin:4px">${s.ev}</h3></div>${seats}${plates}</div>`;fit();
 $('info').innerHTML=(s.ev=='リーチ'?`<p><b>リーチ時の残り山 ${s.wall}枚</b></p>`:'')+(i==S.length-1?`<h3>${s.text}</h3>`:'')+`<div>${waits}</div><div>${analyze(s)}</div>`;$('seek').max=S.length-1;$('seek').value=i}
 function fit(){const w=$('wrap'),k=Math.min(w.clientWidth,Math.max(500,innerHeight-60))/900;if(innerWidth>700){w.style.maxWidth=900*k+'px';w.style.height=900*k+'px';$('board').style.transform=`scale(${k})`}}
 onresize=()=>{if(S){$('wrap').style.maxWidth='';draw()}};
 function sheet(){const nms=logs[0].name,fin=nms.map(x=>G.players.find(p=>p.name==x));
-let h='<h3>局ごとの点数推移</h3><table><tr><th rowspan="2">局</th>'+nms.map(x=>`<th colspan="4">${chip(x,TM[x])}</th>`).join('')+'</tr><tr>'+'<th>結果</th><th>局収支</th><th>持ち点</th><th>状態</th>'.repeat(4)+'</tr>';
+let h='<h3>局ごとの点数推移</h3><table><tr><th rowspan="2">局</th>'+nms.map(x=>`<th colspan="4">${nm(x)}</th>`).join('')+'</tr><tr>'+'<th>結果</th><th>局収支</th><th>持ち点</th><th>状態</th>'.repeat(4)+'</tr>';
 logs.forEach((l,j)=>{const L=l.log[0],r=L.at(-1),win=r[0]=='和了';h+=`<tr><td>${G.rounds[j].round}</td>`;
 for(let p=0;p<4;p++){const ds=L[6+p*3],ri=ds.some(d=>String(d)[0]=='r'),calls=L[5+p*3].filter(t=>/[cpm]/.test(t)).length;let res='',d=0,lost=false;
 if(win){for(let x=1;x<r.length;x+=2){d+=r[x][p];const[w,f]=r[x+1];if(w==p)res=w==f?'ツモ':'ロン';else if(f==p){res='放銃';lost=String(ds.at(-1))[0]=='r'}}}
@@ -152,7 +152,7 @@ $('mo').innerHTML=`<p>下の牌譜をコピーして <a href="https://mjai.ekyu.
 const t=$('mo').querySelector('textarea');t.value=j;t.select();document.execCommand('copy')}
 const TC={'赤坂ドリブンズ':'#168a45','EX風林火山':'#9e1b1b','KONAMI 麻雀格闘倶楽部':'#e0002a','渋谷ABEMAS':'#9a7b14','セガサミーフェニックス':'#e8590c','TEAM RAIDEN / 雷電':'#8a7400','U-NEXT Pirates':'#0083c4','KADOKAWAサクラナイツ':'#d9548a','BEAST X':'#1d3f94','EARTH JETS':'#0f8f8a'},TM={};
 function chip(text,team){return `<span style="background:${TC[team]||'#555'};color:#fff;border-radius:4px;padding:1px 6px;display:inline-block;margin:1px">${text}</span>`}
-function nm(name){return TM[name]?chip(`${TM[name]}（${name}）`,TM[name]):name}
+function nm(name){return TM[name]?`${chip(TM[name],TM[name])} ${name}`:name}
 onhashchange=()=>{if(!location.hash){clearInterval(timer);timer=0;speechSynthesis.cancel();$('pb').textContent='再生';$('ctl').hidden=true;$('home').hidden=false}};
 if(location.hash)history.replaceState(null,'',location.pathname);
 $('lg').onchange=init;init();
