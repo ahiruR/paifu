@@ -14,10 +14,10 @@ table{border-collapse:collapse}td{border-bottom:1px solid #bcc;padding:3px 10px}
 @media(max-width:700px){#board{display:flex;flex-direction:column;border-width:3px;min-height:0}.s0{order:-1}.river{font-size:11px}}
 </style>
 <h2>牌譜ビューア</h2>
-<div><select id="lg"><option value="mleague">Mリーグ</option></select>
+<div id="home"><div><select id="lg"><option value="mleague">Mリーグ</option></select>
 <select id="sp"></select><select id="st"></select><select id="sy"></select><select id="sd"></select><button onclick="search()">検索</button><button onclick="rank()">順位表</button></div>
-<div id="list"></div>
-<div id="ctl" hidden><h3 id="ttl"></h3>
+<div id="list"></div></div>
+<div id="ctl" hidden><button onclick="history.back()">← 一覧に戻る</button><h3 id="ttl"></h3>
 <select id="rd" onchange="load(+this.value)"></select><button onclick="go(0)">最初</button><button onclick="go(i-1)">戻る</button><button onclick="play()" id="pb">再生</button><button onclick="go(i+1)">進む</button>
 <button onclick="view=(view+1)%4;draw()">視点を回す</button><label><input type="checkbox" id="hide" onchange="draw()">他家を伏せる</label><button onclick="speak()">半荘を音声で聞く</button>
 <button onclick="mortal()">Mortalで解析</button><div id="mo"></div><div id="board"></div><div id="info"></div></div><div id="fx"></div>
@@ -30,20 +30,20 @@ async function init(){try{idx=await(await fetch(`data/${$('lg').value}/index.jso
 function fill(){const set=(id,label,a)=>$(id).innerHTML=`<option value="">${label}</option>`+a.map(x=>`<option>${x}</option>`).join('');
 const uniq=a=>[...new Set(a)].sort((x,y)=>x.localeCompare(y,'ja')),P=idx.flatMap(g=>g.players);
 set('sp','選手（すべて）',uniq(P.map(p=>p.name)));set('st','チーム（すべて）',uniq(P.map(p=>p.team)));
-set('sy','役（指定なし）',['役満',...uniq(idx.flatMap(g=>g.rounds.flatMap(r=>r[1])))]);
+set('sy','役（指定なし）',['役満','清一色','ホンイツ','ジュンチャン','混老頭','ダブリー','槍槓','嶺上開花']);idx.forEach(g=>g.players.forEach(p=>TM[p.name]=p.team));
 set('sd','日付（すべて）',uniq(idx.map(g=>g.date)).reverse())}
 function search(){const[p,t,y,d]=['sp','st','sy','sd'].map(x=>$(x).value),out=[];
 for(const g of idx){if(d&&g.date!=d||p&&!g.players.some(x=>x.name==p)||t&&!g.players.some(x=>x.team==t))continue;
- if(!y)out.push([g,0,'']);else g.rounds.forEach((r,j)=>{if(y=='役満'?r[2]:r[1].includes(y))out.push([g,j,r[0]+' '+r[1].join('・')])})}
+ if(!y)out.push([g,0,'']);else g.rounds.forEach((r,j)=>{if(r[1].includes(y))out.push([g,j,r[0]+' '+r[1].join('・')])})}
 window.res=out.sort((a,b)=>b[0].id.localeCompare(a[0].id));window.max=30;show()}
-function show(){$('list').innerHTML=`<p>${res.length}件</p>`+res.slice(0,max).map((x,j)=>`<div class="row"><div><b>${x[0].date}</b> ${x[2]}<br>${x[0].players.map(p=>p.name).join(' / ')}</div><button onclick="openG(${j})">牌譜を開く</button></div>`).join('')+(res.length>max?'<button onclick="max+=30;show()">もっと見る</button>':'')}
+function show(){$('list').innerHTML=`<p>${res.length}件</p>`+res.slice(0,max).map((x,j)=>`<div class="row"><div><b>${x[0].date}</b> ${x[2]}<br>${x[0].players.map(p=>nm(p.name)).join(' ')}</div><button onclick="openG(${j})">牌譜を開く</button></div>`).join('')+(res.length>max?'<button onclick="max+=30;show()">もっと見る</button>':'')}
 function rank(){const ss=[...new Set(idx.map(g=>g.season))].at(-1),team={},me={};
 for(const g of idx)if(g.season==ss&&g.stage=='regular')for(const p of g.players){team[p.team]=(team[p.team]||0)+p.point;me[p.name]=(me[p.name]||0)+p.point}
-const tb=o=>'<table>'+Object.entries(o).sort((a,b)=>b[1]-a[1]).map((e,j)=>`<tr><td>${j+1}<td>${e[0]}<td>${e[1].toFixed(1)}`).join('')+'</table>';
+const tb=o=>'<table>'+Object.entries(o).sort((a,b)=>b[1]-a[1]).map((e,j)=>`<tr><td>${j+1}<td>${TC[e[0]]?chip(e[0],e[0]):nm(e[0])}<td>${e[1].toFixed(1)}`).join('')+'</table>';
 $('list').innerHTML=`<h3>${ss} レギュラー チーム</h3>${tb(team)}<h3>個人</h3>${tb(me)}`}
 async function openG(j){const[g,r]=res[j];G=await(await fetch(`data/${$('lg').value}/games/${g.id}.json`)).json();
-logs=G.rounds.map(x=>JSON.parse(decodeURIComponent(x.payload)));$('ctl').hidden=false;$('ttl').textContent=G.date+' '+g.id;
-$('rd').innerHTML=G.rounds.map((x,j)=>`<option value="${j}">${x.round}</option>`).join('');$('rd').value=r;load(r);$('ctl').scrollIntoView()}
+logs=G.rounds.map(x=>JSON.parse(decodeURIComponent(x.payload)));if(!logs.length){alert('この試合の牌譜はまだ公開されていません');return}$('home').hidden=true;$('ctl').hidden=false;location.hash='game';$('ttl').textContent=G.date+' '+g.id;
+$('rd').innerHTML=G.rounds.map((x,j)=>`<option value="${j}">${x.round}</option>`).join('');$('rd').value=r;load(r);scrollTo(0,0)}
 function load(r){const L=logs[r].log[0],names=logs[r].name,res=L.at(-1);
 const s={h:[0,1,2,3].map(p=>[...L[4+p*3]]),m:[[],[],[],[]],r:[[],[],[],[]],ri:[0,0,0,0],pt:[...L[1]],dora:L[2],wall:70,a:L[0][0]%4,ev:'',names};
 S=[];const snap=ev=>{s.ev=ev;S.push(structuredClone(s))};snap('配牌');
@@ -87,7 +87,7 @@ const u=ukeire(c,m,seen);out+=u.b?u.b+'向聴':'聴牌';if(u.b<=1){out+=`　有�
 if(u.b==0){let miss=1;for(let x=0;x<Math.floor(s.wall/4);x++)miss*=Math.max(0,U-u.num-x)/(U-x);out+=`　ツモ和了確率の目安 ${(100-100*miss).toFixed(1)}%`}return out}
 function draw(){const s=S[i];$('board').innerHTML=`<div id="c">${logs[$('rd').value].log[0][0][1]}本場<br>残り${s.wall}枚<br>ドラ表示 ${s.dora.map(t=>T(t)).join('')}<h2>${s.ev}</h2></div>`+
 [0,1,2,3].map(o=>{const p=(view+o)%4,open=o==0||!$('hide').checked||(i==S.length-1&&s.big!==undefined&&p==s.a);
-return `<div class="s${o}"><div>${s.names[p]}　${s.pt[p]}点 ${s.ri[p]?'🔴リーチ':''}</div><div>${s.h[p].map(t=>open?T(t):'<span class="t back"></span>').join('')}　${s.m[p].map(m=>m.map(t=>T(t)).join('')).join(' ')}</div><div class="river">${s.r[p].map(x=>T(x[0],x[1]?'side':'')).join('')}</div></div>`}).join('');
+return `<div class="s${o}"><div>${nm(s.names[p])}　${s.pt[p]}点 ${s.ri[p]?'🔴リーチ':''}</div><div>${s.h[p].map(t=>open?T(t):'<span class="t back"></span>').join('')}　${s.m[p].map(m=>m.map(t=>T(t)).join('')).join(' ')}</div><div class="river">${s.r[p].map(x=>T(x[0],x[1]?'side':'')).join('')}</div></div>`}).join('');
 $('info').innerHTML=(s.ev=='リーチ'?`<p><b>リーチ時の残り山 ${s.wall}枚</b></p>`:'')+(i==S.length-1?`<h3>${s.text}</h3>`:'')+`<p>${analyze(s)}</p>`}
 function speak(){const text=logs.map((l,j)=>{const r=l.log[0].at(-1),nm=l.name;let t=G.rounds[j].round+'、';
 if(r[0]!='和了')return t+r[0];for(let x=1;x<r.length;x+=2){const d=r[x],[w,f,,sc]=r[x+1];t+=w==f?`${nm[w]}がツモ、${sc}。`:`${nm[f]}が${nm[w]}に${Math.abs(d[f])}点の放銃。`}return t}).join('。');
@@ -95,5 +95,10 @@ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ja-J
 function mortal(){const j=JSON.stringify({title:['Mリーグ',G.date],name:logs[0].name,rule:{disp:'Mリーグ南喰赤',aka:1},log:logs.map(l=>l.log[0])});
 $('mo').innerHTML=`<p>下の牌譜をコピーして <a href="https://mjai.ekyu.moe/" target="_blank">Mortal解析サイト</a> の Custom log に貼り、Target player に ${view}（${logs[0].name[view]}）を指定して送信してください。</p><textarea rows="4" style="width:100%" readonly></textarea>`;
 const t=$('mo').querySelector('textarea');t.value=j;t.select();document.execCommand('copy')}
+const TC={'赤坂ドリブンズ':'#168a45','EX風林火山':'#9e1b1b','KONAMI 麻雀格闘倶楽部':'#e0002a','渋谷ABEMAS':'#9a7b14','セガサミーフェニックス':'#e8590c','TEAM RAIDEN / 雷電':'#8a7400','U-NEXT Pirates':'#0083c4','KADOKAWAサクラナイツ':'#d9548a','BEAST X':'#1d3f94','EARTH JETS':'#0f8f8a'},TM={};
+function chip(text,team){return `<span style="background:${TC[team]||'#555'};color:#fff;border-radius:4px;padding:1px 6px;display:inline-block;margin:1px">${text}</span>`}
+function nm(name){return TM[name]?chip(`${name}（${TM[name]}）`,TM[name]):name}
+onhashchange=()=>{if(!location.hash){clearInterval(timer);timer=0;speechSynthesis.cancel();$('pb').textContent='再生';$('ctl').hidden=true;$('home').hidden=false}};
+if(location.hash)history.replaceState(null,'',location.pathname);
 $('lg').onchange=init;init();
 </script></html>
