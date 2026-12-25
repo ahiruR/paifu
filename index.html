@@ -164,6 +164,11 @@ button:hover{background:var(--ink);color:var(--paper);transform:none;filter:none
   #yk .ring .t{width:22px;height:31px}
   #yk .hud-frame{inset:10px}
 }
+.meld{position:relative;margin-top:16px}.meld::before{content:attr(data-l);position:absolute;bottom:100%;left:0;white-space:nowrap;font-size:12px;line-height:15px;padding:0 4px;background:#ffd84d;color:#222;border-radius:3px}
+.t.called{outline:3px solid #ff4d2e;outline-offset:-2px}.river .t.taken{filter:grayscale(1) brightness(.55);outline:2px dashed #ffd84d;outline-offset:-2px}
+.dora .t{box-shadow:0 0 0 2px #ff4d2e}#c small{font-size:11px}
+@media(max-width:700px){.meld{margin-top:11px;margin-left:4px}.meld::before{font-size:8px;line-height:10px;padding:0 2px}
+#ctl{padding-bottom:104px}#side{display:grid;grid-template-columns:repeat(8,1fr);overflow:visible;padding:5px 4px calc(5px + env(safe-area-inset-bottom))}#side button{width:auto;min-width:0;height:40px;font-size:15px;letter-spacing:0}#side label{display:none}}
 </style>
 <div id="veil"></div><div id="title"><p>一打一打を、もう一度。</p><h1>牌譜ビューア</h1><button onclick="veil(()=>$('title').className='gone')">Enter — はじめる</button></div><div id="yk"><canvas id="ykc"></canvas><div class="hud-frame"></div><div class="flash"></div><div id="ykt" class="yk-stage"></div><div class="skip-hint">Click to Skip</div></div><h2>牌譜ビューア</h2>
 <div id="home"><div><select id="lg"><option value="mleague">Mリーグ</option></select>
@@ -198,25 +203,26 @@ $('list').innerHTML=`<h3>${ss} レギュラー チーム</h3>${tb(team)}<h3>個�
 async function openG(j){const[g,r]=res[j];G=await(await fetch(`data/${$('lg').value}/games/${g.id}.json`)).json();
 view=0;logs=G.rounds.map(x=>JSON.parse(decodeURIComponent(x.payload)));if(!logs.length){alert('この試合の牌譜はまだ公開されていません');return}$('home').hidden=true;$('ctl').hidden=false;location.hash='game';$('ttl').textContent=G.date+' '+table(g);$('final').innerHTML=result(G);
 $('rd').innerHTML=G.rounds.map((x,j)=>`<option value="${j}">${x.round}</option>`).join('');$('rd').value=r;load(r);setTimeout(()=>{if(innerWidth<=700&&$('wrap').scrollIntoView)$('wrap').scrollIntoView()},60);$('fb').textContent=favs().includes(G.gameId)?'★':'☆';scrollTo(0,0)}
-function load(r){const L=logs[r].log[0],names=logs[r].name,res=L.at(-1);
-const s={h:[0,1,2,3].map(p=>[...L[4+p*3]]),m:[[],[],[],[]],r:[[],[],[],[]],ri:[0,0,0,0],tm:-1,ip:[0,0,0,0],db:[0,0,0,0],ric:[0,0,0,0],called:false,kanDraw:false,kakan:false,last:0,ctx:[],md:[[],[],[],[]],pt:[...L[1]],dora:L[2],wall:70,a:L[0][0]%4,ev:'',names};
+function load(r,skip=-1){let cand=0,kanWait=0;const L=logs[r].log[0],names=logs[r].name,res=L.at(-1);
+const s={h:[0,1,2,3].map(p=>[...L[4+p*3]].sort((a,b)=>n(a)-n(b))),m:[[],[],[],[]],r:[[],[],[],[]],ri:[0,0,0,0],tm:-1,ip:[0,0,0,0],db:[0,0,0,0],ric:[0,0,0,0],called:false,kanDraw:false,kakan:false,last:0,ctx:[],md:[[],[],[],[]],pt:[...L[1]],dora:L[2].slice(0,1),wall:70,a:L[0][0]%4,ev:'',names};
 S=[];const snap=ev=>{s.ev=ev;S.push(structuredClone(s))};snap('配牌');
 const tp=[0,0,0,0],dp=[0,0,0,0];let p=s.a,drawn=null,need=true;
-const rm=(h,t)=>{let x=h.indexOf(t);if(x>=0)h.splice(x,1)};
+const open=()=>{if(s.dora.length<L[2].length)s.dora.push(L[2][s.dora.length])};const rm=(h,t)=>{let x=h.indexOf(t);if(x<0)x=h.findIndex(y=>n(y)==n(t));if(x>=0)h.splice(x,1)};
 while(true){if(need){const t=L[5+p*3][tp[p]++];if(t===undefined)break;
  if(typeof t=='number'){s.h[p].push(t);drawn=t;s.wall--;s.a=p;s.tm=p;s.kakan=false;snap('')}
  else{const l=t.match(/[a-z]/)[0],at=t.indexOf(l),ts=t.replace(/\D/g,'').match(/../g).map(Number),called=+t.slice(at+1,at+3);
-  const own=[...ts];own.splice(at/2,1);own.forEach(x=>rm(s.h[p],x));s.m[p].push(ts);s.md[p].push(at/2);s.tm=-1;s.called=true;s.ip=[0,0,0,0];s.kanDraw=l=='m';s.kakan=false;s.a=p;drawn=null;snap({c:'チー',p:'ポン',m:'カン'}[l]);
-  if(l=='m'){dp[p]++;continue}}}
+  const own=[...ts];own.splice(at/2,1);own.forEach(x=>rm(s.h[p],x));const last=s.r[s.a].at(-1);if(last)last[3]=1;s.m[p].push(ts);s.md[p].push(at/2);s.tm=-1;s.called=true;s.ip=[0,0,0,0];s.kanDraw=l=='m';s.kakan=false;s.a=p;drawn=null;snap({c:'チー',p:'ポン',m:'カン'}[l]);
+  if(l=='m'){kanWait++;dp[p]++;continue}}}
  let d=L[6+p*3][dp[p]++];if(d===undefined)break;need=true;
- if(typeof d=='string'&&/[ak]/.test(d)){const l=d.match(/[ak]/)[0],t=+d.slice(d.indexOf(l)+1,d.indexOf(l)+3);
+ if(typeof d=='string'&&/[ak]/.test(d)){const l=d.match(/[ak]/)[0],t=+d.slice(d.indexOf(l)+(l=='k'?3:1),d.indexOf(l)+(l=='k'?5:3));
   if(l=='a'){s.h[p]=s.h[p].filter(x=>n(x)!=n(t));s.m[p].push([t,t,t,t]);s.md[p].push(-1)}else{rm(s.h[p],t);(s.m[p].find(m=>n(m[0])==n(t))||[]).push(t)}
-  s.tm=-1;s.called=true;s.ip=[0,0,0,0];s.kanDraw=true;s.kakan=l=='k';s.last=t;snap('カン');continue}
- let ri=false;if(typeof d=='string'){ri=true;d=+d.slice(1)}const tg=d==60;if(tg)d=drawn;rm(s.h[p],d);s.h[p].sort((a,b)=>n(a)-n(b));s.tm=-1;s.r[p].push([d,ri,tg]);s.last=d;s.kanDraw=false;s.kakan=false;s.ip[p]=ri?1:0;if(ri){s.ric[p]=1;s.db[p]=dp[p]==1&&!s.called?1:0}s.a=p;
+  s.tm=-1;s.called=true;s.ip=[0,0,0,0];s.kanDraw=true;s.kakan=l=='k';s.last=t;if(l=='a')open();else kanWait++;snap('カン');continue}
+ let ri=false;if(typeof d=='string'){ri=true;d=+d.slice(1)}const tg=d==60;if(tg)d=drawn;rm(s.h[p],d);s.h[p].sort((a,b)=>n(a)-n(b));s.tm=-1;s.r[p].push([d,ri,tg]);while(kanWait){kanWait--;open()}s.last=d;s.kanDraw=false;s.kakan=false;s.ip[p]=ri?1:0;if(ri){s.ric[p]=1;s.db[p]=dp[p]==1&&!s.called?1:0}s.a=p;
  if(ri)s.ri[p]=1;snap(ri?'リーチ':'');if(ri){s.pt[p]-=1000}
  let next=(p+1)%4;
- for(let o=1;o<4;o++){const q=(p+o)%4,c=L[5+q*3][tp[q]];if(typeof c=='string'){const at=c.search(/[pm]/);if(at>=0&&n(+c.slice(at+1,at+3))==n(d)){const from=at==0?3:at==2?2:1;if((p-q+4)%4==from)next=q}}}
+ for(let o=1;o<4;o++){const q=(p+o)%4,c=L[5+q*3][tp[q]];if(typeof c=='string'){const at=c.search(/[pm]/);if(at>=0&&n(+c.slice(at+1,at+3))==n(d)){const from=at==0?3:at==2?2:1;if((p-q+4)%4==from&&cand++!=skip)next=q}}}
  p=next}
+if(skip<12&&[0,1,2,3].some(q=>dp[q]<L[6+q*3].length))return load(r,skip+1);
 let ev=res[0];if(res[0]=='和了'){const info=res[2];s.a=info[0];ev=info[0]==info[1]?'ツモ':'ロン';
  for(let x=1;x<res.length;x+=2)res[x].forEach((v,q)=>s.pt[q]+=v);s.big=/跳満|倍満|役満/.test(info[3]);s.wins=[];for(let x=2;x<res.length;x+=2){const[w,f,,score]=res[x],tsumo=w==f,win=tsumo?drawn:s.last;
 s.wins.push({p:w,score,w:win,h:[...s.h[w],...(tsumo?[]:[win])],m:s.m[w].map((t,j)=>[t,s.md[w][j]>=0]),tsumo,riichi:s.ric[w],double:s.db[w],ippatsu:s.ip[w],rinshan:tsumo&&s.kanDraw,chankan:!tsumo&&s.kakan,last:s.wall<=0,first:tsumo&&dp[w]==0&&!s.called,seat:(w-L[0][0]%4+4)%4,round:L[0][0]/4|0,dora:L[2],ura:L[3]||[]})}
@@ -500,24 +506,26 @@ return out}
 const SH={'赤坂ドリブンズ':'ドリブンズ','EX風林火山':'風林火山','KONAMI 麻雀格闘倶楽部':'格闘倶楽部','渋谷ABEMAS':'ABEMAS','セガサミーフェニックス':'フェニックス','TEAM RAIDEN / 雷電':'雷電','U-NEXT Pirates':'Pirates','KADOKAWAサクラナイツ':'サクラナイツ','BEAST X':'BEAST X','EARTH JETS':'JETS'};
 let diff=false;
 const meldSeen=s=>s.m.flatMap((a,q)=>a.flatMap((m,j)=>m.filter((_,x)=>x!=s.md[q][j])));
-function info1(s,p){let h=s.h[p];if(h.length%3==2)h=h.slice(0,-1);const c=counts(h),m=s.m[p].length,seen=counts([...(s.ri[p]?[...s.h.flat()]:h),...s.dora,...s.r.flatMap(r=>r.map(x=>x[0])),...meldSeen(s)]),sh=shanten(c,m);
+function info1(s,p){let h=s.h[p];if(h.length%3==2)h=h.slice(0,-1);const c=counts(h),m=s.m[p].length,seen=counts([...(shanten(c,m)==0?[...s.h.flat()]:h),...s.dora,...s.r.flatMap(r=>r.map(x=>x[0])),...meldSeen(s)]),sh=shanten(c,m);
 const u=ukeire(c,m,seen),U=136-seen.reduce((a,b)=>a+b),N=Math.floor(s.wall/4),step=[u.num/U];for(let k=0;k<sh;k++)step.push((k==sh-1?6:16)/U);
 const furi=sh==0&&s.r[p].some(x=>u.list.includes(k(x[0])));const sim=ron=>{let st=[1,...Array(sh+1).fill(0)];for(let t=0;t<N;t++)for(let k=sh;k>=0;k--){const q=st[k]*Math.min(1,step[k]*(k==sh?ron:1));st[k]-=q;st[k+1]+=q}return (st[sh+1]*100).toFixed(1)};return{sh,u,seen,furi,rate:sim(furi?1:2.5),tsumo:sim(1)}}
 const ptText=p=>{const s=S[i],base=(view)%4;return diff&&p!=base?(s.pt[p]-s.pt[base]>0?'+':'')+(s.pt[p]-s.pt[base]):s.pt[p]};
 setInterval(()=>{if(!S)return;diff=!diff;document.querySelectorAll('[data-pt]').forEach(e=>e.textContent=ptText(+e.dataset.pt))},3000);
-function meld(s,p,j){const m=s.m[p][j],c=s.md[p][j];return `<span class="meld">${m.map((t,x)=>c<0&&(x==0||x==3)?'<span class="t back"></span>':T(t,c>=0&&(x==c||(m.length==4&&c<3&&x==3))?'side':'')).join('')}</span>`}
+function meld(s,p,j){const m=s.m[p][j],c=s.md[p][j],kind=c<0?'暗カン':m.length==4?'カン':n(m[0])==n(m[1])?'ポン':'チー',from=c<0?'':c==0?'←上家':c==1?'←対面':'←下家';
+return `<span class="meld" data-l="${kind}${from}">${m.map((t,x)=>c<0&&(x==0||x==3)?'<span class="t back"></span>':T(t,c>=0&&(x==c||(m.length==4&&c<3&&x==3))?'side called':'')).join('')}</span>`}
 function draw(){const s=S[i],L=logs[$('rd').value].log[0];let seats='',plates='',waits='';
 for(let o=0;o<4;o++){const p=(view+o)%4,open=o==0||!hideOn||(i==S.length-1&&s.big!==undefined&&p==s.a),f=info1(s,p),sh=f.sh;
 const list=f.u.list.map(j=>T(code(j))+'×'+Math.max(0,4-f.seen[j])).join(' ');
 if(open&&sh==0)waits+=`<div>${s.names[p]} ツモ和了率 約${f.tsumo}%${f.furi?'（フリテン）':''}</div>`;
 if(open&&sh==1)waits+=`<div>${s.names[p]} 有効牌（計${f.u.num}枚） ${list}</div>`;
-const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(SH[TM[s.names[p]]]||TM[s.names[p]],TM[s.names[p]])}<br>${s.names[p]}<br><b data-pt="${p}">${ptText(p)}</b> ${open?(sh>0?sh+'向聴':'聴牌')+` 和了率約${f.rate}%`:''} ${s.ri[p]?'🔴立直':''}${open&&sh==0?`<div class="wait">${s.ri[p]?'実際の残り':'待ち'} ${f.u.num}枚 ${list}</div>`:''}</div>`;
-let rows='';for(let x=0;x<s.r[p].length;x+=6)rows+=`<div class="rr">${s.r[p].slice(x,x+6).map(d=>T(d[0],(d[1]?'side ':'')+(d[2]?'yel':''))).join('')}</div>`;
+const plate=`<div class="plate p${o}"><b>${'東南西北'[(p-L[0][0]%4+4)%4]}</b> ${chip(SH[TM[s.names[p]]]||TM[s.names[p]],TM[s.names[p]])}<br>${s.names[p]}<br><b data-pt="${p}">${ptText(p)}</b> ${open?(sh>0?sh+'向聴':'聴牌')+` 和了率約${f.rate}%`:''} ${s.ri[p]?'🔴立直':''}${open&&sh==0?`<div class="wait">${'残り'} ${f.u.num}枚 ${list}</div>`:''}</div>`;
+let rows='';for(let x=0;x<s.r[p].length;x+=6)rows+=`<div class="rr">${s.r[p].slice(x,x+6).map(d=>T(d[0],(d[1]?'side ':'')+(d[2]?'yel ':'')+(d[3]?'taken':''))).join('')}</div>`;
 const body=`<div class="hand"><div>${s.h[p].map((t,j)=>{const c=s.tm==p&&j==s.h[p].length-1?'tsumo':'';return open?T(t,c):`<span class="t back ${c}"></span>`}).join('')}</div><div>${s.m[p].map((m,j)=>meld(s,p,j)).reverse().join('')}</div></div>${s.ri[p]?'<div class="stick"></div>':''}<div class="river">${rows}</div>`;
 seats+=`<div class="seat s${o}" style="${innerWidth>700?`transform:rotate(${-90*o}deg)`:''}">${innerWidth<=700?plate:''}${body}</div>`;if(innerWidth>700)plates+=plate}
-$('board').innerHTML=`<div id="tbl"><div id="c"><div>${table(G)}</div><b>${$('rd').selectedOptions?.[0]?.text||''}</b><div>残り ${s.wall}枚</div><div>ドラ ${s.dora.map(t=>T(t)).join('')}</div><h3 style="margin:4px">${s.ev}</h3></div>${seats}${plates}</div>`;fit();
-$('info').innerHTML=(s.ev=='リーチ'?`<p><b>リーチ時の残り山 ${s.wall}枚</b></p>`:'')+(i==S.length-1?`<h3>${s.text}</h3>`:'')+`<div>${waits}</div><div>${analyze(s)}</div>`;$('seek').max=S.length-1;$('seek').value=i}
-function fit(){if(innerWidth<=700){const t=$('tbl');t.style.zoom=1;t.style.zoom=Math.min(1,(innerHeight-62)/t.scrollHeight);return}const w=$('wrap'),k=Math.min(w.clientWidth,Math.max(500,innerHeight-60))/900;if(innerWidth>700){w.style.maxWidth=900*k+'px';w.style.height=900*k+'px';$('board').style.transform=`scale(${k})`}}
+$('board').innerHTML=`<div id="tbl"><div id="c"><div>${table(G)}</div><b>${$('rd').selectedOptions?.[0]?.text||''}</b><div>残り ${s.wall}枚</div><div><small>表示牌</small> ${s.dora.map(t=>T(t)).join('')}</div><div class="dora"><small>ドラ</small> ${s.dora.map(t=>T(doraNext(t))).join('')}</div><h3 style="margin:4px">${s.ev}</h3></div>${seats}${plates}</div>`;fit();
+const broken=[0,1,2,3].some(q=>{const d=L[6+q*3],x=L[5+q*3].length-d.filter(v=>!/[ak]/.test(v)).length;return x!=0&&x!=1});
+$('info').innerHTML=(broken?'<p style="color:#b00">この局は元データに欠けがあり、手牌が正しく表示できないことがあります</p>':'')+(s.ev=='リーチ'?`<p><b>リーチ時の残り山 ${s.wall}枚</b></p>`:'')+(i==S.length-1?`<h3>${s.text}</h3>`:'')+`<div>${waits}</div><div>${analyze(s)}</div>`;$('seek').max=S.length-1;$('seek').value=i}
+function fit(){if(innerWidth<=700){const t=$('tbl');t.style.zoom=1;t.style.zoom=Math.min(1,(innerHeight-104)/t.scrollHeight);return}const w=$('wrap'),k=Math.min(w.clientWidth,Math.max(500,innerHeight-60))/900;if(innerWidth>700){w.style.maxWidth=900*k+'px';w.style.height=900*k+'px';$('board').style.transform=`scale(${k})`}}
 onresize=()=>{if(S){$('wrap').style.maxWidth='';draw()}};
 function sheet(){const nms=logs[0].name,fin=nms.map(x=>G.players.find(p=>p.name==x));
 let h='<button onclick="$(\'sheet\').innerHTML=\'\'">✕ 閉じる</button><h3 >局ごとの点数推移</h3><table><tr><th rowspan="2">局</th>'+nms.map(x=>`<th colspan="4">${nm(x)}</th>`).join('')+'</tr><tr>'+'<th>結果</th><th>局収支</th><th>持ち点</th><th>状態</th>'.repeat(4)+'</tr>';
@@ -542,5 +550,6 @@ function chip(text,team){return `<span style="background:${TC[team]||'#555'};col
 function nm(name){return TM[name]?`${chip(TM[name],TM[name])} ${name}`:name}
 onhashchange=()=>{if(!location.hash){clearInterval(timer);timer=0;speechSynthesis.cancel();$('pb').textContent='▶';$('ctl').hidden=true;$('home').hidden=false}};
 if(location.hash)history.replaceState(null,'',location.pathname);
+document.querySelectorAll('#home select:not(#lg)').forEach(e=>e.onchange=search);
 $('lg').onchange=init;init();
 </script></html>
